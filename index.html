@@ -16,7 +16,10 @@ nav{position:fixed;bottom:max(3dvh,env(safe-area-inset-bottom));left:5%;right:5%
 button,select{font:inherit;color:inherit;background:#232325;border:none;border-radius:30px;min-height:48px;min-width:48px;cursor:pointer}
 button:active{transform:scale(.93)}
 button svg{width:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-nav button:first-child{margin-right:auto}nav button:last-child{margin-left:auto}
+#moon{margin-right:auto}#immersive{margin-left:auto;margin-right:6px}
+#notice{position:fixed;top:12%;left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;background:#29292d;border-radius:20px;padding:14px 20px;text-align:center;pointer-events:none}
+#notice:empty{display:none}
+@media(max-width:340px){nav{left:1%;right:1%}nav button{min-width:44px}}
 .dot{background:none;min-width:44px}
 .dot:before{content:'';background:#626265;width:10px;height:10px;border-radius:10px;transition:width .22s}
 .dot[aria-current=true]:before{background:white;width:23px}
@@ -42,7 +45,8 @@ p,small{color:#bcbcc2;line-height:1.4}
 <main></main>
 <nav><button aria-label="Night mode" id=moon><svg viewBox="0 0 24 24"><path d="M21 14A9.3 9.3 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z"/></svg></button>
 <button class=dot aria-label=Widgets></button><button class=dot aria-label=Photos></button><button class=dot aria-label=Clocks></button>
-<button id=edit aria-label=Customize><svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button></nav>
+<button id="immersive" aria-label="Enter Immersive Mode" title="Enter Immersive Mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+<button id=edit aria-label=Customize><svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button></nav><div id="notice" role="status"></div>
 <dialog><header>Customize<button id=done>Done</button></header>
 <label>Left widget<select id=leftWidget><option>Analog</option><option>Digital</option><option>Calendar</option><option>Date</option></select></label>
 <label>Right widget<select id=rightWidget><option>Calendar</option><option>Date</option><option>Analog</option><option>Digital</option></select></label>
@@ -52,7 +56,7 @@ p,small{color:#bcbcc2;line-height:1.4}
 <label>Photo shuffle<select id=shuffle><option>1 minute</option><option>5 minutes</option><option>15 minutes</option></select></label>
 <label><button id=choose>Select photos</button><button id=clearPhotos>Clear</button></label>
 <input hidden type=file multiple accept="image/*" id=files>
-<p>Swipe sideways for widgets, photos or clocks. Swipe up or down to change a widget, photo or face. Tap to show controls.</p><small id=awake></small><br><small id="offline"></small></dialog>
+<p>Swipe sideways for widgets, photos or clocks. Swipe up or down to change a widget, photo or face. Tap to show controls. Tap the four corners for Immersive Mode. Tap again to exit. Your device controls status bar visibility.</p><small id=awake></small><br><small id="offline"></small></dialog>
 <script>
 const $=s=>document.querySelector(s), main=$('main'),nav=$('nav'),dlg=$('dialog'),controls=[...document.querySelectorAll('select')],dots=[...document.querySelectorAll('.dot')]
 let page=+(localStorage.page||0),photos=[],index=0,timer,hide,lock,day,drag
@@ -104,6 +108,47 @@ render();animate(vertical&&!page?main.querySelectorAll('article')[k]:main.firstC
 }
 controls.forEach(e=>{e.selectedIndex=+(localStorage[e.id]||0);e.onchange=()=>{localStorage[e.id]=e.selectedIndex;render()}})
 dots.forEach((b,i)=>b.onclick=()=>{move(i-page);b.blur();show()})
+const screenButton=$('#immersive'),root=document.documentElement,notice=$('#notice')
+const expanded=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+let noticeTimer,screenTimer
+function message(text){
+ clearTimeout(noticeTimer)
+ notice.textContent=text
+ noticeTimer=setTimeout(()=>notice.textContent='',4500)
+}
+function syncScreen(){
+ clearTimeout(screenTimer)
+ const active=expanded()
+ const label=active?'Exit Immersive Mode':'Enter Immersive Mode'
+ screenButton.title=label
+ screenButton.setAttribute('aria-label',label)
+ screenButton.querySelector('path').setAttribute('d',active?
+  'M9 4v5H4m11-5v5h5M9 20v-5H4m11 5v-5h5':
+  'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5')
+ show()
+ if(active){clearTimeout(hide);nav.classList.add('hide')}
+}
+function screenError(){
+ clearTimeout(screenTimer)
+ message(expanded()?'Use the system fullscreen control to exit.':'Fullscreen unavailable here. Try opening Dusk directly in Safari.')
+ show()
+}
+for(const name of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(name,syncScreen)
+for(const name of ['fullscreenerror','webkitfullscreenerror'])document.addEventListener(name,screenError)
+screenButton.onclick=async()=>{
+ screenButton.blur()
+ notice.textContent=''
+ const wasActive=expanded()
+ clearTimeout(screenTimer)
+ screenTimer=setTimeout(()=>expanded()===wasActive?screenError():syncScreen(),1800)
+ try{
+  if(wasActive)await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
+  else if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'})
+  else if(root.webkitRequestFullscreen)await root.webkitRequestFullscreen()
+  else return screenError()
+  if(expanded()!==wasActive)syncScreen()
+ }catch{screenError()}
+}
 moon.onclick=()=>{night.selectedIndex=+!document.body.classList.contains('night');night.onchange();moon.blur();show()}
 edit.onclick=()=>{dlg.showModal();show()};done.onclick=()=>dlg.close();dlg.onclose=()=>{edit.blur();show()}
 main.onpointerdown=e=>{main.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:e.target.closest('article')||$('article'),t:performance.now()}}

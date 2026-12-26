@@ -1,6 +1,6 @@
 const root = self.registration.scope
 const prefix = 'dusk-' + root + '-'
-const version = prefix + '1'
+const version = prefix + '2'
 const paths = ['./','index.html','manifest.webmanifest','180.png','192.png','512.png']
 const urls = paths.map(p => new URL(p, root).href)
 self.oninstall = e => e.waitUntil((async()=>{
