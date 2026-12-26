@@ -1,0 +1,153 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=apple-mobile-web-app-capable content=yes><meta name=theme-color content="#000000"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./180.png"><link rel="icon" href="./192.png"><meta name="apple-mobile-web-app-status-bar-style" content="black"><title>Dusk</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:black;color:white;font:17px -apple-system,BlinkMacSystemFont,Arial,sans-serif;user-select:none;-webkit-user-select:none;--a:#ff693e;--size:min(40vw,73dvh);overflow:hidden;color-scheme:dark}
+main,section,article,nav,button{display:flex;align-items:center;justify-content:center}
+main{position:fixed;inset:0;touch-action:none;overflow:hidden}
+section{width:100%;height:100%;gap:8vw}
+article{width:var(--size);height:var(--size);container-type:inline-size;flex-direction:column;position:relative}
+svg{width:100%;overflow:visible}
+h1{margin:0 0 5cqw;font-size:10cqw;letter-spacing:-.045em;align-self:flex-start;padding-left:2.5cqw;color:var(--a)}
+.grid{width:100%;display:grid;grid-template-columns:repeat(7,1fr);justify-items:center;font-size:6.3cqw;font-weight:600;font-variant-numeric:tabular-nums}
+.grid span,.grid b{display:grid;place-items:center;width:12cqw;height:12cqw}
+.grid b{font-size:4.7cqw;color:#96969b}
+.today{background:var(--a);border-radius:50%;color:black}
+nav{position:fixed;bottom:max(3dvh,env(safe-area-inset-bottom));left:5%;right:5%;transition:opacity .3s}
+button,select{font:inherit;color:inherit;background:#232325;border:none;border-radius:30px;min-height:48px;min-width:48px;cursor:pointer}
+button:active{transform:scale(.93)}
+button svg{width:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+nav button:first-child{margin-right:auto}nav button:last-child{margin-left:auto}
+.dot{background:none;min-width:44px}
+.dot:before{content:'';background:#626265;width:10px;height:10px;border-radius:10px;transition:width .22s}
+.dot[aria-current=true]:before{background:white;width:23px}
+.hide:not(:focus-within){opacity:0;pointer-events:none}
+dialog{border:none;background:#202023;color:white;border-radius:28px;width:min(400px,94vw);padding:24px}
+dialog::backdrop{background:#0009;backdrop-filter:blur(12px)}
+label,header{display:flex;align-items:center;justify-content:space-between;min-height:58px;gap:8px}
+header{font-size:23px;font-weight:bold}
+dialog button,select{background:#38383d;padding:0 15px;font-size:17px}
+dialog button{color:#ff966f}
+p,small{color:#bcbcc2;line-height:1.4}
+.big{font-size:32cqw;font-weight:700;letter-spacing:-.065em;line-height:1.05;font-variant-numeric:tabular-nums}
+.sub{color:var(--a);font-size:7cqw;font-weight:600}
+.full{width:min(89vw,160dvh);height:100%}
+.photo{background:linear-gradient(transparent 40%,#000b),var(--pic,radial-gradient(ellipse at 68% 70%,#ffb983,#a04e61 35%,#302647 65%,#121631));background-size:cover;background-position:center}
+.photo article{align-items:start;justify-content:end;padding-bottom:16dvh;text-shadow:0 2px 25px #0008}
+.photo .big{font-size:min(16cqw,21dvh)}.photo .sub{color:white;font-size:min(4cqw,6dvh)}
+.night main{filter:grayscale(1) brightness(.64)}
+.night:after{content:'';position:fixed;inset:0;background:#ff2515;mix-blend-mode:multiply;pointer-events:none}
+@media(orientation:portrait){body{--size:min(83vw,39dvh)}section{flex-direction:column;gap:4dvh;padding-bottom:5dvh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main></main>
+<nav><button aria-label="Night mode" id=moon><svg viewBox="0 0 24 24"><path d="M21 14A9.3 9.3 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z"/></svg></button>
+<button class=dot aria-label=Widgets></button><button class=dot aria-label=Photos></button><button class=dot aria-label=Clocks></button>
+<button id=edit aria-label=Customize><svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button></nav>
+<dialog><header>Customize<button id=done>Done</button></header>
+<label>Left widget<select id=leftWidget><option>Analog</option><option>Digital</option><option>Calendar</option><option>Date</option></select></label>
+<label>Right widget<select id=rightWidget><option>Calendar</option><option>Date</option><option>Analog</option><option>Digital</option></select></label>
+<label>Clock face<select id=face><option>Digital</option><option>Analog</option><option>Color</option></select></label>
+<label>Time<select id=format><option>12-hour</option><option>24-hour</option></select></label>
+<label>Night mode<select id=night><option>Off</option><option>On</option><option>10 PM – 7 AM</option></select></label>
+<label>Photo shuffle<select id=shuffle><option>1 minute</option><option>5 minutes</option><option>15 minutes</option></select></label>
+<label><button id=choose>Select photos</button><button id=clearPhotos>Clear</button></label>
+<input hidden type=file multiple accept="image/*" id=files>
+<p>Swipe sideways for widgets, photos or clocks. Swipe up or down to change a widget, photo or face. Tap to show controls.</p><small id=awake></small><br><small id="offline"></small></dialog>
+<script>
+const $=s=>document.querySelector(s), main=$('main'),nav=$('nav'),dlg=$('dialog'),controls=[...document.querySelectorAll('select')],dots=[...document.querySelectorAll('.dot')]
+let page=+(localStorage.page||0),photos=[],index=0,timer,hide,lock,day,drag
+const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+function show(){nav.classList.remove('hide');clearTimeout(hide);hide=setTimeout(()=>nav.classList.add('hide'),5500)}
+function dial(){
+let s='<svg viewBox="-100 -100 200 200" role="img" aria-label="Analog clock"><circle r="100" fill="#19191b"/>'
+for(let i=0;i<60;i++){
+let a=i*Math.PI/30
+s+='<path transform="rotate('+i*6+')" stroke="'+(i%5?'#77777b':'white')+'" stroke-width="'+(i%5?1:1.7)+'" d="M0 -96v'+(i%5?4:7)+'"/>'
+if(!(i%5))s+='<text text-anchor="middle" x="'+74*Math.sin(a)+'" y="'+(8-74*Math.cos(a))+'" font-size="23" font-weight="600" fill="white">'+(i/5||12)+'</text>'
+}
+return s+'<g stroke="white" stroke-linecap="round"><path class=h stroke-width="7" d="M0 0V-47"/><path class=m stroke-width="5" d="M0 0V-81"/></g><circle r="5" fill="white"/><path class=s stroke="var(--a)" stroke-width="1.3" d="M0 19V-95"/><circle r="3" fill="var(--a)"/><circle r="1.4"/></svg>'
+}
+function widget(type){
+let d=new Date(),y=d.getFullYear(),m=d.getMonth(),name=k=>d.toLocaleString('en',{[k]:'long'})
+if(type==='Analog')return dial()
+if(type==='Calendar'){
+let s='<h1>'+name('month')+'</h1><div class=grid>'+[...'SMTWTFS'].map(x=>'<b>'+x+'</b>').join('')+'<i></i>'.repeat(new Date(y,m,1).getDay())
+for(let i=1;i<=new Date(y,m+1,0).getDate();i++)s+='<span class="'+(i===d.getDate()?'today':'')+'">'+i+'</span>'
+return s+'</div>'
+}
+if(type==='Date')return '<div class=sub>'+name('weekday')+'</div><div class=big style="font-size:58cqw">'+d.getDate()+'</div><div class=sub>'+name('month')+'</div>'
+return '<div class=big data-time '+(type==='Color'?'style="background:linear-gradient(130deg,#ffc55b,#ff574d,#bb64ff);background-clip:text;color:transparent"':'')+'></div><div class=sub>'+name('weekday')+', '+name('month')+' '+d.getDate()+'</div>'
+}
+function tick(){
+let d=new Date(),h=d.getHours(),s=d.getSeconds()+d.getMilliseconds()/1000,m=d.getMinutes()+s/60
+if(day!==d.toDateString())return render()
+document.body.classList.toggle('night',night.selectedIndex===1||night.selectedIndex===2&&(h>=22||h<7))
+moon.setAttribute('aria-pressed',document.body.classList.contains('night'))
+for(let [c,v] of [['h',30*h+m/2],['m',6*m],['s',6*(reduce.matches?Math.floor(s):s)]])document.querySelectorAll('.'+c).forEach(e=>e.setAttribute('transform','rotate('+v+')'))
+let t=(format.selectedIndex?String(h).padStart(2,'0'):h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')
+document.querySelectorAll('[data-time]').forEach(e=>{if(e.textContent!==t)e.textContent=t})
+}
+function render(){
+day=new Date().toDateString();localStorage.page=page
+dots.forEach((b,i)=>b.setAttribute('aria-current',i===page))
+main.innerHTML='<section class="'+(page===1?'photo':'')+'">'+(page?'<article class="'+(page===2&&face.value==='Analog'?'':'full')+'">'+widget(page===1?'Digital':face.value)+'</article>':[leftWidget,rightWidget].map(e=>'<article>'+widget(e.value)+'</article>').join(''))+'</section>'
+main.style.setProperty('--pic',photos.length?'url('+photos[index]+')':'')
+tick();clearTimeout(timer)
+if(page===1&&photos.length>1)timer=setTimeout(()=>move(1,true),parseInt(shuffle.value)*60000)
+}
+function animate(e,axis,x){if(!reduce.matches)e.animate([{transform:'translate'+axis+'('+x+'px)',opacity:.25},{transform:'none',opacity:1}],{duration:340,easing:'cubic-bezier(.18,.85,.26,1)'})}
+function move(n,vertical=false,k=0){
+if(!vertical)page=(page+n+3)%3
+else if(page===1){if(!photos.length)return files.click();index=(index+n+photos.length)%photos.length}
+else{let e=page?face:controls[k];e.selectedIndex=(e.selectedIndex+n+e.length)%e.length;localStorage[e.id]=e.selectedIndex}
+render();animate(vertical&&!page?main.querySelectorAll('article')[k]:main.firstChild,vertical?'Y':'X',n*95)
+}
+controls.forEach(e=>{e.selectedIndex=+(localStorage[e.id]||0);e.onchange=()=>{localStorage[e.id]=e.selectedIndex;render()}})
+dots.forEach((b,i)=>b.onclick=()=>{move(i-page);b.blur();show()})
+moon.onclick=()=>{night.selectedIndex=+!document.body.classList.contains('night');night.onchange();moon.blur();show()}
+edit.onclick=()=>{dlg.showModal();show()};done.onclick=()=>dlg.close();dlg.onclose=()=>{edit.blur();show()}
+main.onpointerdown=e=>{main.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:e.target.closest('article')||$('article'),t:performance.now()}}
+main.onpointermove=e=>{
+if(!drag)return
+let x=e.clientX-drag.x,y=e.clientY-drag.y
+if(Math.max(Math.abs(x),Math.abs(y))<7&&!drag.axis)return
+drag.axis||=Math.abs(x)>Math.abs(y)?'X':'Y'
+drag.el=drag.axis==='X'?$('section'):drag.a
+if(!reduce.matches)drag.el.style.transform='translate'+drag.axis+'('+Math.max(-130,Math.min(130,(drag.axis==='X'?x:y)*.65))+'px)'
+}
+main.onpointerup=e=>{
+if(!drag)return
+let {axis,el,a,x,y,t}=drag;drag=null;show()
+if(!axis)return
+let v=axis==='X'?e.clientX-x:e.clientY-y
+el.style.transform=''
+if(Math.abs(v)>45||Math.abs(v)>15&&Math.abs(v)/(performance.now()-t)>.35)move(-Math.sign(v),axis==='Y',a.previousElementSibling?1:0)
+else if(!reduce.matches)el.animate([{transform:'translate'+axis+'('+v*.65+'px)'},{transform:'none'}],200)
+}
+main.onpointercancel=()=>{drag=null;render()}
+onkeydown=e=>{if(dlg.open)return;show();if(e.key.startsWith('Arrow'))move(['ArrowUp','ArrowRight'].includes(e.key)?1:-1,['ArrowUp','ArrowDown'].includes(e.key),e.shiftKey?1:0)}
+async function wake(){if(lock||document.hidden)return;try{lock=await navigator.wakeLock.request('screen');awake.textContent='Keeping screen awake';lock.onrelease=()=>{lock=null;awake.textContent='Screen can sleep'}}catch{awake.textContent='Screen can sleep. Check Auto-Lock in Settings.'}}
+document.addEventListener('visibilitychange',wake);document.addEventListener('pointerdown',wake);wake()
+let db
+function loadPhotos(list){photos.forEach(u=>URL.revokeObjectURL(u));photos=list.map(f=>URL.createObjectURL(f));index=0;render()}
+let req=indexedDB.open('dusk-gallery',1)
+req.onupgradeneeded=()=>req.result.createObjectStore('album')
+req.onsuccess=()=>{db=req.result;db.transaction('album').objectStore('album').get(1).onsuccess=e=>loadPhotos(e.target.result||[])}
+function save(list){loadPhotos(list);if(db){let tx=db.transaction('album','readwrite');tx.onabort=()=>alert('Could not save photos. Try a smaller selection.');tx.objectStore('album').put(list,1)}else alert('Photo storage unavailable for this session.')}
+choose.onclick=()=>files.click();files.onchange=()=>{if(files.files.length){page=1;save([...files.files]);files.value='';dlg.close()}}
+clearPhotos.onclick=()=>{if(photos.length&&confirm('Remove the slideshow from Dusk?'))save([])}
+render();show();function frame(){tick();if(!reduce.matches&&$(".s"))requestAnimationFrame(frame);else setTimeout(frame,1000)}frame()
+
+if ('serviceWorker' in navigator && location.protocol!=='file:'){
+ const statusLine=document.getElementById('offline')
+ statusLine.textContent='Preparing offline access…'
+ navigator.serviceWorker.register('./sw.js').then(reg=>{
+   const monitor=worker=>worker?.addEventListener('statechange',()=>{
+     if(worker.state==='redundant'&&!reg.active)statusLine.textContent='Offline setup failed. Reload while online.'
+   })
+   monitor(reg.installing)
+   reg.onupdatefound=()=>monitor(reg.installing)
+   return navigator.serviceWorker.ready
+ }).then(()=>statusLine.textContent='Ready offline').catch(()=>statusLine.textContent='Offline access unavailable')
+}
+</script></html>
